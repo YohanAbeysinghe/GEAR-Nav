@@ -253,3 +253,6 @@ Overleaf--VEGA/
 
 # Local-only dataset aggregation animation assets.
 /figs/video/
+
+# Local ViPlanner paper reference figure
+/figs/viplanner_figure2/
