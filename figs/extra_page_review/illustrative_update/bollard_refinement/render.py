@@ -43,6 +43,15 @@ PATHS = [STRAIGHT + np.column_stack([np.zeros(16), fraction * BEND])
          for fraction in (.25, .50, .75, 1.)]
 
 
+# The forward-up sketch first tracks the warm strip on the approach, then
+# bends to camera right beside the bollard. Offsets are authored in metres.
+APPROACH_BEND = np.array([0, -.10, -.21, -.30, -.37, -.25, .04, .43, .72])
+FORWARD_BEND = BEND.copy()
+FORWARD_BEND[:len(APPROACH_BEND)] = APPROACH_BEND
+FORWARD_PATHS = [STRAIGHT + np.column_stack([np.zeros_like(FORWARD_BEND), fraction * FORWARD_BEND])
+                 for fraction in (.25, .50, .75, 1.)]
+
+
 def label(d, x, y, value, size=13, **kwargs):
     return d.text(x, y, value, size, **kwargs)
 
@@ -184,13 +193,11 @@ def horizontal_layout(d, field):
 
 def forward_up_layout(d, field):
     # Both overview panels run from the camera toward the horizon.
-    top, tall = 31, 346
+    top, tall = 3, 346
     overview = (171, top, 162, tall)
     zoom_w, zoom_h = 168, 171
     zoom_limits = (4.64, 8.22, -.93)
     with d.layer('Panel titles', 'titles'):
-        d.rect(3, 2, WIDTH - 6, 24, '#E6E6E4', PIPELINE_INK, 6, .65)
-        label(d, WIDTH / 2, 20, 'Refining a path around a bollard', 18, anchor='middle')
         label(d, 85, top + tall + 14, '(a)  Amsterdam', 13.5, bold=True, anchor='middle')
         label(d, 252, top + tall + 14, '(b)  Full path', 13.5, bold=True, anchor='middle')
         label(d, 507, top + tall + 14, '(c)  Waypoint updates near the bollard', 13.5, bold=True, anchor='middle')
@@ -198,7 +205,7 @@ def forward_up_layout(d, field):
         photo(d, (3, top, 164, tall), pipeline_style=True)
     with d.layer('Full path on the forward-up clearance map', 'overview'):
         m = Map(d, field, overview, (0, 11.4, -2.15), forward_up=True)
-        m.path(PATHS[-1], CURRENT_PATH, 2.65)
+        m.path(FORWARD_PATHS[-1], CURRENT_PATH, 2.65)
         m.path(STRAIGHT, INITIAL_PATH, 1.35, dashed=True)
         start = m.xy([0, 0])
         d.circle(*start, 3.3, INK, WHITE, 1)
@@ -211,7 +218,7 @@ def forward_up_layout(d, field):
         box_size = m.scale * (f1 - f0)
         d.rect(*m.xy([f1, r0]), box_size * zoom_w / zoom_h, box_size,
                'none', '#535B60', 0, .85)
-    for index, path in enumerate(PATHS):
+    for index, path in enumerate(FORWARD_PATHS):
         row, col = divmod(index, 2)
         x, y = 337 + (zoom_w + 4) * col, top + (zoom_h + 4) * row
         with d.layer(f'Illustrated update {index + 1}', f'update-{index + 1}'):
@@ -224,7 +231,7 @@ def forward_up_layout(d, field):
     with d.layer('Path and clearance keys', 'keys'):
         # Center the entire key, including the different widths of its symbols and words.
         entries = [('Straight candidate', 21, INITIAL_PATH, '4 3'),
-                   ('Illustrated path', 21, CURRENT_PATH, None),
+                   ('GEAR path', 21, CURRENT_PATH, None),
                    ('Waypoint', 6, GOLD, None),
                    ('Bollard', 6, WHITE, None),
                    ('Zero footprint clearance', 21, '#565D6A', '1.4 2.6')]
@@ -251,7 +258,7 @@ def forward_up_layout(d, field):
 def render(canva_pdf, forward_up=False):
     with np.load(SOURCE / 'esdf_crop.npz') as data:
         field = data['signed_distance_m']
-    height = 415 if forward_up else HEIGHT
+    height = 387 if forward_up else HEIGHT
     d = Diagram(WIDTH, height, 'Refining a path around a bollard',
                 'Four illustrative waypoint updates on the recorded Amsterdam clearance field.',
                 width_mm=179.92)
