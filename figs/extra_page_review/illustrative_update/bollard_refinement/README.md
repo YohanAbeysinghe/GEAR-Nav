@@ -7,3 +7,9 @@ The camera and clearance panels use the recorded Amsterdam_3 frame 000657, sampl
 The dashed straight candidate and four updates are authored illustrations. Each path contains 16 positions including the fixed origin and fixed endpoint. The renderer applies one quarter, one half, three quarters, and the full authored lateral displacement to the same candidate. Repeated yellow markers identify the same interior waypoints across the close-ups. The starting path, fixed endpoint, and four illustrated updates are specific to this drawing.
 
 From the repository root, run `.venv/bin/python figs/extra_page_review/illustrative_update/bollard_refinement/render.py`. An optional `--canva-pdf PATH` outlines the serif lettering for Canva import. The SVG master keeps the text editable.
+
+## Forward-up layout on page 6
+
+[Page 6 in Canva](https://www.canva.com/design/DAHcCMlYgkE/8oIsFPJLezKYKkZ62i_nJw/edit#6) · [Editable SVG](forward_up.svg) · [Print PDF](forward_up.pdf) · [Preview](forward_up.png)
+
+The portrait camera crop and the full path stand beside four equal-scale close-ups. All five maps use the same orientation, with robot forward pointing up and camera right pointing right. The outline in the full map marks the exact extent of each close-up. This layout uses the page 5 scene, goal and illustrative waypoint coordinates. Add `--forward-up` to the render command to rebuild page 6.

@@ -1,4 +1,4 @@
-"""Build Canva page 5 from the archived camera frame, ESDF and authored waypoints."""
+"""Build Canva pages 5 and 6 from the archived camera frame, ESDF and authored waypoints."""
 import argparse
 import json
 from pathlib import Path
@@ -70,22 +70,26 @@ def photo(d, rect):
 
 
 class Map:
-    """Equal metric scale, forward to the right and camera-right down the page."""
-    def __init__(self, d, field, rect, limits, contour=False):
+    """Map a metric crop to a panel at equal horizontal and vertical scale."""
+    def __init__(self, d, field, rect, limits, contour=False, *, forward_up=False):
         self.d = d
         self.x, self.y, w, h = rect
         self.f0, self.f1, self.r0 = limits
-        self.scale = w / (self.f1 - self.f0)
-        self.r1 = self.r0 + h / self.scale
+        self.forward_up = forward_up
+        depth, across = (h, w) if forward_up else (w, h)
+        self.scale = depth / (self.f1 - self.f0)
+        self.r1 = self.r0 + across / self.scale
         rmin, rmax, fmin, fmax = SCENE['esdf_extent_right_forward_m']
         assert fmin <= self.f0 < self.f1 <= fmax and rmin <= self.r0 < self.r1 <= rmax
         res = SCENE['esdf_resolution_m']
-        fs = self.f0 + (np.arange(w * 3) + .5) / (3 * self.scale)
-        rs = self.r0 + (np.arange(h * 3) + .5) / (3 * self.scale)
+        fs = self.f0 + (np.arange(depth * 3) + .5) / (3 * self.scale)
+        rs = self.r0 + (np.arange(across * 3) + .5) / (3 * self.scale)
         ff, rr = np.meshgrid(fs, rs)
         clearance = map_coordinates(field, [(ff - fmin) / res - .5, (rr - rmin) / res - .5],
                                     order=1, mode='nearest') - SCENE['footprint_radius_m']
         rgb = style.TEASER_ESDF_CMAP(np.clip((clearance + 1.1) / 2.2, 0, 1), bytes=True)[:, :, :3]
+        if forward_up:
+            rgb = np.rot90(rgb)
         d.image(Image.fromarray(rgb), *rect, fit='none')
         if contour:
             for line in contourpy.contour_generator(x=fs, y=rs, z=clearance).lines(0):
@@ -93,7 +97,12 @@ class Map:
                     d.line(self.xy(line), '#565D6A', .8, '1.4 2.6')
 
     def xy(self, coords):
-        return (np.asarray(coords) - [self.f0, self.r0]) * self.scale + [self.x, self.y]
+        coords = np.asarray(coords)
+        if self.forward_up:
+            local = np.stack([coords[..., 1] - self.r0, self.f1 - coords[..., 0]], axis=-1)
+        else:
+            local = coords - [self.f0, self.r0]
+        return local * self.scale + [self.x, self.y]
 
     def path(self, coords, color, width, dashed=False, dots=False):
         interior = coords[(coords[:, 0] > self.f0) & (coords[:, 0] < self.f1)]
@@ -108,12 +117,7 @@ class Map:
                 self.d.circle(*p, 2.65, GOLD, INK, .85)
 
 
-def render(canva_pdf):
-    with np.load(SOURCE / 'esdf_crop.npz') as data:
-        field = data['signed_distance_m']
-    d = Diagram(WIDTH, HEIGHT, 'Refining a path around a bollard',
-                'Four illustrative waypoint updates on the recorded Amsterdam clearance field.',
-                width_mm=179.92)
+def horizontal_layout(d, field):
     with d.layer('Title and panel labels', 'titles'):
         label(d, 9, 25, 'Refining a path around a bollard', 24, bold=True)
         label(d, 9, 49, '(a)  Amsterdam canal-side walkway', 14.3, bold=True)
@@ -167,7 +171,81 @@ def render(canva_pdf):
         label(d, 9, 423, 'Four hand-drawn updates shift waypoints around the bollard while keeping both endpoints fixed.', 13)
         label(d, 9, 441, 'The straight path is illustrative. At inference, GEAR starts from a sampled feasible path and uses the', 13)
         label(d, 9, 459, 'RGB image, goal, and current path. The recorded ESDF is shown only to visualize footprint clearance.', 13)
-    svg = HERE / 'bollard_refinement.svg'
+
+
+def forward_up_layout(d, field):
+    # Both overview panels run from the camera toward the horizon.
+    top, tall = 65, 302
+    overview = (169, top, 157, tall)
+    zoom_w, zoom_h = 161, 147
+    zoom_limits = (4.64, 8.22, -.93)
+    with d.layer('Panel titles', 'titles'):
+        label(d, 9, 27, 'Refining a path around a bollard', 24, bold=True)
+        label(d, 9, 54, '(a)  Amsterdam', 13.5, bold=True)
+        label(d, 169, 54, '(b)  Full path', 13.5, bold=True)
+        label(d, 337, 54, '(c)  Waypoint updates near the bollard', 13.5, bold=True)
+    with d.layer('Amsterdam camera frame', 'photo'):
+        photo(d, (9, top, 151, tall))
+    with d.layer('Full path on the forward-up clearance map', 'overview'):
+        m = Map(d, field, overview, (0, 11.4, -2.15), forward_up=True)
+        m.path(PATHS[-1], ORANGE, 2.65)
+        m.path(STRAIGHT, INK, 1.35, dashed=True)
+        start = m.xy([0, 0])
+        d.circle(*start, 3.3, INK, WHITE, 1)
+        label(d, *(start + [-8, -6]), 'Start', 12, anchor='end', bold=True)
+        goal = m.xy(GOAL)
+        d.star(*goal, 6.6)
+        label(d, *(goal + [9, 4]), 'Goal', 12, bold=True)
+        d.circle(*m.xy(BOLLARD), 2.8, WHITE, INK, 1)
+        f0, f1, r0 = zoom_limits
+        box_size = m.scale * (f1 - f0)
+        d.rect(*m.xy([f1, r0]), box_size * zoom_w / zoom_h, box_size,
+               'none', '#535B60', 0, .85)
+    for index, path in enumerate(PATHS):
+        row, col = divmod(index, 2)
+        x, y = 337 + 172 * col, top + 155 * row
+        with d.layer(f'Illustrated update {index + 1}', f'update-{index + 1}'):
+            z = Map(d, field, (x, y, zoom_w, zoom_h), zoom_limits, contour=True, forward_up=True)
+            z.path(STRAIGHT, INK, 1.35, dashed=True)
+            z.path(path, ORANGE, 2.2, dots=True)
+            d.circle(*z.xy(BOLLARD), 3.1, WHITE, INK, 1)
+            d.rect(x + 4, y + 4, 51, 15, WHITE, 'none', 0)
+            label(d, x + 7, y + 15.3, f'Update {index + 1}', 11.6, bold=True)
+    with d.layer('Path and clearance keys', 'keys'):
+        y = 387
+        d.line([(10, y-4), (31, y-4)], INK, 1.6, '4 3')
+        label(d, 37, y, 'Straight candidate', 12)
+        d.line([(151, y-4), (173, y-4)], ORANGE, 2.5)
+        label(d, 180, y, 'Illustrated path', 12)
+        d.circle(286, y-4, 3, GOLD, INK, .85)
+        label(d, 294, y, 'Waypoint', 12)
+        d.circle(373, y-4, 3, WHITE, INK, 1)
+        label(d, 381, y, 'Bollard', 12)
+        d.line([(453, y-4), (476, y-4)], '#565D6A', 1.1, '1.4 2.6')
+        label(d, 483, y, 'Zero footprint clearance', 12)
+        label(d, 9, 407, 'Footprint clearance', 12)
+        label(d, 117, 407, 'Low', 11)
+        grad = style.TEASER_ESDF_CMAP(np.linspace(0, 1, 256), bytes=True)[None, :, :3]
+        d.image(Image.fromarray(np.repeat(grad, 20, axis=0)), 143, 400, 64, 5, fit='none')
+        label(d, 214, 407, 'High', 11)
+    with d.layer('Figure caption', 'caption'):
+        d.line([(9, 417), (671, 417)], '#B1B6BA', .7)
+        label(d, 9, 435, 'Four hand-drawn updates bend the straight candidate around the bollard while its endpoints stay fixed.', 13)
+        label(d, 9, 453, 'At inference, GEAR refines a sampled feasible path using the RGB image and goal. The ESDF is shown for reference.', 12.6)
+
+
+def render(canva_pdf, forward_up=False):
+    with np.load(SOURCE / 'esdf_crop.npz') as data:
+        field = data['signed_distance_m']
+    d = Diagram(WIDTH, HEIGHT, 'Refining a path around a bollard',
+                'Four illustrative waypoint updates on the recorded Amsterdam clearance field.',
+                width_mm=179.92)
+    if forward_up:
+        forward_up_layout(d, field)
+        svg = HERE / 'forward_up.svg'
+    else:
+        horizontal_layout(d, field)
+        svg = HERE / 'bollard_refinement.svg'
     ET.indent(d.root)
     ET.ElementTree(d.root).write(svg, encoding='utf-8', xml_declaration=True)
     export_pdf([svg], svg.with_suffix('.pdf'), 179.92, 179.92 * HEIGHT / WIDTH)
@@ -191,4 +269,6 @@ if __name__ == '__main__':
     sys.path.insert(0, str(SOURCE))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--canva-pdf', type=Path, help='Also export a font-preserving Canva import.')
-    render(parser.parse_args().canva_pdf)
+    parser.add_argument('--forward-up', action='store_true', help='Render page 6 with forward up on every map.')
+    args = parser.parse_args()
+    render(args.canva_pdf, args.forward_up)
