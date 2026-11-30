@@ -16,6 +16,6 @@ The portrait camera crop and the full path stand beside four equal-scale close-u
 
 ### Editable Canva lettering
 
-[Editable Canva source](https://www.canva.com/d/1nQY3HgnwuKEfnK) · [PowerPoint import](forward_up_editable.pptx)
+[Editable Canva source](https://www.canva.com/d/dI5KqsITgnYL0T6) · [PowerPoint import](forward_up_editable.pptx)
 
-For Canva lettering, use the PowerPoint import. It creates an independent native text box for each of the 21 SVG labels, including the individual update labels, photo and map annotations, and both caption lines. The presentation uses Times New Roman and gives the caption boxes the full paper width. After rendering the forward-up SVG, run `.venv/bin/python figs/extra_page_review/illustrative_update/bollard_refinement/editable_text.py` with `python-pptx` and `skia-pathops` available to the interpreter.
+For Canva lettering, use the PowerPoint import. It creates an independent native text box for each of the 16 SVG labels, including the panel headings, update labels, and five legend entries. The legend sits beside the title and the canvas ends just below the panels. The [figure caption](forward_up_caption.txt) is also in the presentation notes. The presentation uses Times New Roman. After rendering the forward-up SVG, run `.venv/bin/python figs/extra_page_review/illustrative_update/bollard_refinement/editable_text.py` with `python-pptx` and `skia-pathops` available to the interpreter.
