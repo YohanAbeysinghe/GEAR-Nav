@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
 sys.path.insert(0, str(SOURCE.parents[1]))
 import figure_style as style
-from svg_diagram import Diagram, export_pdf
+from svg_diagram import Diagram, export_pdf, measure_font
 
 SCENE = json.loads((SOURCE / 'scene.json').read_text())
 INK = '#25313B'
@@ -175,17 +175,17 @@ def horizontal_layout(d, field):
 
 def forward_up_layout(d, field):
     # Both overview panels run from the camera toward the horizon.
-    top, tall = 57, 302
-    overview = (169, top, 157, tall)
-    zoom_w, zoom_h = 161, 147
+    top, tall = 31, 346
+    overview = (171, top, 162, tall)
+    zoom_w, zoom_h = 168, 171
     zoom_limits = (4.64, 8.22, -.93)
     with d.layer('Panel titles', 'titles'):
-        label(d, 9, 25, 'Refining a path around a bollard', 20.5, bold=True)
-        label(d, 84.5, 51, '(a)  Amsterdam', 13.5, bold=True, anchor='middle')
-        label(d, 247.5, 51, '(b)  Full path', 13.5, bold=True, anchor='middle')
-        label(d, 503.5, 51, '(c)  Waypoint updates near the bollard', 13.5, bold=True, anchor='middle')
+        label(d, WIDTH / 2, 24, 'Refining a path around a bollard', 22, bold=True, anchor='middle')
+        label(d, 85, top + tall + 14, '(a)  Amsterdam', 13.5, bold=True, anchor='middle')
+        label(d, 252, top + tall + 14, '(b)  Full path', 13.5, bold=True, anchor='middle')
+        label(d, 507, top + tall + 14, '(c)  Waypoint updates near the bollard', 13.5, bold=True, anchor='middle')
     with d.layer('Amsterdam camera frame', 'photo'):
-        photo(d, (9, top, 151, tall))
+        photo(d, (3, top, 164, tall))
     with d.layer('Full path on the forward-up clearance map', 'overview'):
         m = Map(d, field, overview, (0, 11.4, -2.15), forward_up=True)
         m.path(PATHS[-1], ORANGE, 2.65)
@@ -203,7 +203,7 @@ def forward_up_layout(d, field):
                'none', '#535B60', 0, .85)
     for index, path in enumerate(PATHS):
         row, col = divmod(index, 2)
-        x, y = 337 + 172 * col, top + 155 * row
+        x, y = 337 + (zoom_w + 4) * col, top + (zoom_h + 4) * row
         with d.layer(f'Illustrated update {index + 1}', f'update-{index + 1}'):
             z = Map(d, field, (x, y, zoom_w, zoom_h), zoom_limits, contour=True, forward_up=True)
             z.path(STRAIGHT, INK, 1.35, dashed=True)
@@ -212,22 +212,31 @@ def forward_up_layout(d, field):
             d.rect(x + 4, y + 4, 51, 15, WHITE, 'none', 0)
             label(d, x + 7, y + 15.3, f'Update {index + 1}', 11.6, bold=True)
     with d.layer('Path and clearance keys', 'keys'):
-        d.line([(337, 12), (359, 12)], INK, 1.6, '4 3')
-        label(d, 365, 16, 'Straight candidate', 12)
-        d.line([(499, 12), (521, 12)], ORANGE, 2.5)
-        label(d, 527, 16, 'Illustrated path', 12)
-        d.circle(341, 28, 3, GOLD, INK, .85)
-        label(d, 349, 32, 'Waypoint', 12)
-        d.circle(424, 28, 3, WHITE, INK, 1)
-        label(d, 432, 32, 'Bollard', 12)
-        d.line([(499, 28), (521, 28)], '#565D6A', 1.1, '1.4 2.6')
-        label(d, 527, 32, 'Zero footprint clearance', 12)
+        # Center the entire key, including the different widths of its symbols and words.
+        entries = [('Straight candidate', 21, INK, '4 3'),
+                   ('Illustrated path', 21, ORANGE, None),
+                   ('Waypoint', 6, GOLD, None),
+                   ('Bollard', 6, WHITE, None),
+                   ('Zero footprint clearance', 21, '#565D6A', '1.4 2.6')]
+        font_size, symbol_gap, entry_gap = 13, 5, 15
+        face = measure_font(font_size)
+        widths = [symbol + symbol_gap + face.getlength(words) for words, symbol, _, _ in entries]
+        x = (WIDTH - sum(widths) - entry_gap * (len(entries) - 1)) / 2
+        baseline = top + tall + 32
+        for (words, symbol, color, dash), width in zip(entries, widths, strict=True):
+            y = baseline - 4
+            if symbol == 6:
+                d.circle(x + 3, y, 3, color, INK, 1)
+            else:
+                d.line([(x, y), (x + symbol, y)], color, 2.5 if color == ORANGE else 1.4, dash)
+            label(d, x + symbol + symbol_gap, baseline, words, font_size)
+            x += width + entry_gap
 
 
 def render(canva_pdf, forward_up=False):
     with np.load(SOURCE / 'esdf_crop.npz') as data:
         field = data['signed_distance_m']
-    height = 366 if forward_up else HEIGHT
+    height = 415 if forward_up else HEIGHT
     d = Diagram(WIDTH, height, 'Refining a path around a bollard',
                 'Four illustrative waypoint updates on the recorded Amsterdam clearance field.',
                 width_mm=179.92)
