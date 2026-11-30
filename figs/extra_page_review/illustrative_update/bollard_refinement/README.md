@@ -13,3 +13,9 @@ From the repository root, run `.venv/bin/python figs/extra_page_review/illustrat
 [Page 6 in Canva](https://www.canva.com/design/DAHcCMlYgkE/8oIsFPJLezKYKkZ62i_nJw/edit#6) · [Editable SVG](forward_up.svg) · [Print PDF](forward_up.pdf) · [Preview](forward_up.png)
 
 The portrait camera crop and the full path stand beside four equal-scale close-ups. All five maps use the same orientation, with robot forward pointing up and camera right pointing right. The outline in the full map marks the exact extent of each close-up. This layout uses the page 5 scene, goal and illustrative waypoint coordinates. Add `--forward-up` to the render command to rebuild page 6.
+
+### Editable Canva lettering
+
+[Editable Canva source](https://www.canva.com/d/1nQY3HgnwuKEfnK) · [PowerPoint import](forward_up_editable.pptx)
+
+For Canva lettering, use the PowerPoint import. It creates an independent native text box for each of the 21 SVG labels, including the individual update labels, photo and map annotations, and both caption lines. The presentation uses Times New Roman and gives the caption boxes the full paper width. After rendering the forward-up SVG, run `.venv/bin/python figs/extra_page_review/illustrative_update/bollard_refinement/editable_text.py` with `python-pptx` and `skia-pathops` available to the interpreter.
