@@ -25,6 +25,11 @@ MUTED = '#4E5860'
 ORANGE = '#CE4612'
 GOLD = style.WAYPOINT_FILL
 WHITE = '#FFFFFF'
+# Figure 2 uses these inks for its labels, current path and framed map tags.
+PIPELINE_INK = '#111111'
+CURRENT_PATH = style.TEASER_STAGE_COLORS['refined']
+INITIAL_PATH = style.TEASER_STAGE_COLORS['initial']
+PIPELINE_FONT = "'Times New Roman', 'Liberation Serif', serif"
 WIDTH, HEIGHT = 680, 467
 ZOOM = (3.65, 8.75, -1.20)
 GOAL = np.array(SCENE['goal_forward_left_m']) * [1, -1]
@@ -42,7 +47,7 @@ def label(d, x, y, value, size=13, **kwargs):
     return d.text(x, y, value, size, **kwargs)
 
 
-def photo(d, rect):
+def photo(d, rect, *, pipeline_style=False):
     x, y, w, h = rect
     with Image.open(SOURCE / 'camera.jpg') as original:
         ow, oh = original.size
@@ -62,8 +67,12 @@ def photo(d, rect):
     post = uv('bollard_image_uv')
     label_pos = post - [66, 17]
     d.line([post - [4, 3], label_pos + [22, -3]], WHITE, 1.1)
-    d.rect(label_pos[0] - 23, label_pos[1] - 13, 46, 17, INK, 'none', 1)
-    label(d, *label_pos, 'Bollard', 12, anchor='middle', color=WHITE)
+    if pipeline_style:
+        d.rect(label_pos[0] - 23, label_pos[1] - 13, 46, 17, '#EEF3F6', '#8898A0', 2, .8)
+        label(d, *label_pos, 'Bollard', 12, anchor='middle', color=PIPELINE_INK)
+    else:
+        d.rect(label_pos[0] - 23, label_pos[1] - 13, 46, 17, INK, 'none', 1)
+        label(d, *label_pos, 'Bollard', 12, anchor='middle', color=WHITE)
     d.circle(*post, 4.1, 'none', INK, 3)
     d.circle(*post, 4.1, 'none', WHITE, 1.4)
     d.star(*uv('goal_image_uv'), 6.4)
@@ -180,22 +189,23 @@ def forward_up_layout(d, field):
     zoom_w, zoom_h = 168, 171
     zoom_limits = (4.64, 8.22, -.93)
     with d.layer('Panel titles', 'titles'):
-        label(d, WIDTH / 2, 24, 'Refining a path around a bollard', 22, bold=True, anchor='middle')
+        d.rect(3, 2, WIDTH - 6, 24, '#E6E6E4', PIPELINE_INK, 6, .65)
+        label(d, WIDTH / 2, 20, 'Refining a path around a bollard', 18, anchor='middle')
         label(d, 85, top + tall + 14, '(a)  Amsterdam', 13.5, bold=True, anchor='middle')
         label(d, 252, top + tall + 14, '(b)  Full path', 13.5, bold=True, anchor='middle')
         label(d, 507, top + tall + 14, '(c)  Waypoint updates near the bollard', 13.5, bold=True, anchor='middle')
     with d.layer('Amsterdam camera frame', 'photo'):
-        photo(d, (3, top, 164, tall))
+        photo(d, (3, top, 164, tall), pipeline_style=True)
     with d.layer('Full path on the forward-up clearance map', 'overview'):
         m = Map(d, field, overview, (0, 11.4, -2.15), forward_up=True)
-        m.path(PATHS[-1], ORANGE, 2.65)
-        m.path(STRAIGHT, INK, 1.35, dashed=True)
+        m.path(PATHS[-1], CURRENT_PATH, 2.65)
+        m.path(STRAIGHT, INITIAL_PATH, 1.35, dashed=True)
         start = m.xy([0, 0])
         d.circle(*start, 3.3, INK, WHITE, 1)
-        label(d, *(start + [-8, -6]), 'Start', 12, anchor='end', bold=True)
+        label(d, *(start + [-8, -6]), 'Start', 12, anchor='end')
         goal = m.xy(GOAL)
         d.star(*goal, 6.6)
-        label(d, *(goal + [9, 4]), 'Goal', 12, bold=True)
+        label(d, *(goal + [9, 4]), 'Goal', 12)
         d.circle(*m.xy(BOLLARD), 2.8, WHITE, INK, 1)
         f0, f1, r0 = zoom_limits
         box_size = m.scale * (f1 - f0)
@@ -206,15 +216,15 @@ def forward_up_layout(d, field):
         x, y = 337 + (zoom_w + 4) * col, top + (zoom_h + 4) * row
         with d.layer(f'Illustrated update {index + 1}', f'update-{index + 1}'):
             z = Map(d, field, (x, y, zoom_w, zoom_h), zoom_limits, contour=True, forward_up=True)
-            z.path(STRAIGHT, INK, 1.35, dashed=True)
-            z.path(path, ORANGE, 2.2, dots=True)
+            z.path(STRAIGHT, INITIAL_PATH, 1.35, dashed=True)
+            z.path(path, CURRENT_PATH, 2.2, dots=True)
             d.circle(*z.xy(BOLLARD), 3.1, WHITE, INK, 1)
-            d.rect(x + 4, y + 4, 51, 15, WHITE, 'none', 0)
-            label(d, x + 7, y + 15.3, f'Update {index + 1}', 11.6, bold=True)
+            d.rect(x + 4, y + 4, 51, 15, '#F1E1C8', '#91754F', 2.5, .75)
+            label(d, x + 29.5, y + 15.3, f'Update {index + 1}', 11.6, anchor='middle')
     with d.layer('Path and clearance keys', 'keys'):
         # Center the entire key, including the different widths of its symbols and words.
-        entries = [('Straight candidate', 21, INK, '4 3'),
-                   ('Illustrated path', 21, ORANGE, None),
+        entries = [('Straight candidate', 21, INITIAL_PATH, '4 3'),
+                   ('Illustrated path', 21, CURRENT_PATH, None),
                    ('Waypoint', 6, GOLD, None),
                    ('Bollard', 6, WHITE, None),
                    ('Zero footprint clearance', 21, '#565D6A', '1.4 2.6')]
@@ -228,9 +238,14 @@ def forward_up_layout(d, field):
             if symbol == 6:
                 d.circle(x + 3, y, 3, color, INK, 1)
             else:
-                d.line([(x, y), (x + symbol, y)], color, 2.5 if color == ORANGE else 1.4, dash)
+                d.line([(x, y), (x + symbol, y)], color, 2.5 if color == CURRENT_PATH else 1.4, dash)
             label(d, x + symbol + symbol_gap, baseline, words, font_size)
             x += width + entry_gap
+
+    for node in d.root.iter():
+        if node.tag.endswith('}text'):
+            node.set('font-family', PIPELINE_FONT)
+            node.set('fill', style.INK if node.get('font-weight') == 'bold' else PIPELINE_INK)
 
 
 def render(canva_pdf, forward_up=False):
