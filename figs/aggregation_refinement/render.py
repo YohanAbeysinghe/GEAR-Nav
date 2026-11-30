@@ -1,88 +1,72 @@
 """Render the two refinement-depth tables in the GEAR-Nav results workbook."""
 
 from pathlib import Path
-import sys
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-from figure_style import FONT, INK, MUTED, TEASER_STAGE_COLORS
 import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt
+from matplotlib.ticker import PercentFormatter
+
+HERE = Path(__file__).resolve().parent
 
 
 def main():
     energy = np.genfromtxt(HERE / "energy_updates.csv", delimiter=",", names=True)
     distance = np.genfromtxt(HERE / "endpoint_distance.csv", delimiter=",", names=True)
+    # Use the same type, strokes and axis treatment as the aggregation-round plot (Fig. 3).
+    ink, orange, blue = "#222b32", "#bd4a1d", "#466781"
     plt.rcParams.update({
-        "font.family": "serif",
-        "font.serif": [FONT, "STIXGeneral", "Liberation Serif"],
-        "font.size": 9,
-        "text.color": INK,
-        "axes.labelcolor": INK,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.edgecolor": "#9CA3AA",
-        "axes.linewidth": .65,
-        "xtick.color": MUTED,
-        "ytick.color": MUTED,
-        "svg.fonttype": "none",
-        "svg.hashsalt": "gear-aggregation-refinement",
-        "pdf.fonttype": 42,
+        "font.family": "STIXGeneral", "font.size": 8, "text.color": ink,
+        "axes.labelcolor": ink, "xtick.color": ink, "ytick.color": ink,
+        "pdf.fonttype": 42, "svg.fonttype": "none", "svg.hashsalt": "gear-aggregation-refinement",
     })
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.15, 3.23))
-    fig.subplots_adjust(left=.088, right=.975, bottom=.155, top=.635, wspace=.34)
-    fig.text(.015, .973, "Effect of intermediate-path supervision across refinement steps",
-             fontsize=13.3, fontweight="bold", va="top")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(3.4, 1.55))
+    fig.subplots_adjust(left=.092, right=.982, bottom=.22, top=.725, wspace=.32)
 
-    control = {"color": "#485E76", "linestyle": (0, (4, 2)), "marker": "s",
-               "markerfacecolor": "white", "markersize": 5.0}
-    full = {"color": TEASER_STAGE_COLORS["refined"], "linestyle": "-", "marker": "o",
-            "markeredgecolor": "white", "markersize": 4.3}
-    handles = {}
-    for key, label, style in (("initial_only", "Initial-path-only policy", control),
-                              ("gear", "GEAR-Nav", full)):
+    for key, label, color, style, marker in (
+        ("gear", "GEAR-Nav", orange, "-", "o"),
+        ("initial_only", "Initial-path-only policy", blue, (0, (3, 1.65)), "s"),
+    ):
         percent = 100 * energy[f"{key}_lower"] / energy["pairs_per_policy"]
         median = distance[f"{key}_median_m"]
-        opts = dict(linewidth=1.65, markeredgewidth=.9, **style)
-        handles[key], = a.plot(energy["step"], percent, label=label, **opts)
+        # Drawing the smaller circles above the open squares keeps coincident steps visible.
+        opts = dict(color=color, linestyle=style, linewidth=1.35, marker=marker,
+                    markersize=3 if key == "gear" else 3.7,
+                    markerfacecolor=color if key == "gear" else "white",
+                    markeredgecolor="white" if key == "gear" else color,
+                    markeredgewidth=.5, zorder=3 if key == "gear" else 2)
+        a.plot(energy["step"], percent, label=label, **opts)
         b.fill_between(distance["step"], distance[f"{key}_q25_m"], distance[f"{key}_q75_m"],
-                       color=style["color"], alpha=.13, linewidth=0, zorder=.8)
+                       color=color, alpha=.15, linewidth=0, zorder=.8)
         b.plot(distance["step"], median, **opts)
-        for ax, step, value, formatted in (
-            (a, energy["step"][-1], percent[-1], f"{percent[-1]:.1f}%"),
-            (b, distance["step"][-1], median[-1], f"{median[-1]:.2f} m"),
-        ):
-            ax.annotate(formatted, (step, value), xytext=(5, 0), textcoords="offset points",
-                        color=style["color"], va="center", fontsize=8.6, fontweight="bold")
 
-    for ax, title, subtitle, steps in (
-        (a, "A   One-step correction", "Both policies update the same path.", energy["step"]),
-        (b, "B   Goal progress", "Each policy refines its own path.", distance["step"]),
+    for ax, title, steps in (
+        (a, "(a) Updates lowering energy", energy["step"]),
+        (b, "(b) Endpoint error (m)", distance["step"]),
     ):
-        ax.set_title(title, loc="left", fontsize=11, fontweight="bold", y=1.17, pad=0)
-        ax.text(0, 1.065, subtitle, transform=ax.transAxes, fontsize=9, color=MUTED)
-        ax.set(xlim=(-.35, 17.05), xticks=steps, xlabel="Inference refinement step")
+        ax.set_title(title, fontsize=8, pad=3)
+        ax.set(xlim=(-.45, 14.45), xticks=steps)
+        ax.spines[["top", "right", "left"]].set_visible(False)
         ax.spines["bottom"].set_bounds(0, 14)
-        ax.grid(axis="y", color="#E0E3E6", linewidth=.55)
+        ax.spines["bottom"].set(color="#9ca6ac", linewidth=.5)
+        ax.grid(axis="y", color="#dce2e5", linewidth=.45)
         ax.set_axisbelow(True)
-        ax.tick_params(length=2.6, width=.6, pad=3)
-        ax.xaxis.labelpad = 4
-    a.set(ylim=(0, 102), yticks=[0, 25, 50, 75, 100], ylabel="Updates lowering energy (%)")
-    b.set(ylim=(0, 16), yticks=[0, 4, 8, 12, 16], ylabel="Median endpoint error (m)")
-    a.spines["left"].set_bounds(0, 100)
+        ax.tick_params(length=0, pad=2)
+    a.set(ylim=(0, 103), yticks=[0, 25, 50, 75, 100])
+    a.yaxis.set_major_formatter(PercentFormatter(100, decimals=0))
+    b.set(ylim=(0, 16), yticks=[0, 4, 8, 12, 16])
 
-    fig.legend(handles=[handles["gear"], handles["initial_only"]], loc="upper left",
-               bbox_to_anchor=(.015, .889), ncol=2, frameon=False, borderaxespad=0,
-               handlelength=2.3, columnspacing=1.65, handletextpad=.5)
-    fig.text(.547, .853, "Shading in B spans the 25th–75th percentiles.",
-             fontsize=8.5, color=MUTED, va="center")
+    fig.legend(*a.get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(.5, 1.007),
+               ncol=2, frameon=False, borderaxespad=0, columnspacing=1.2, handlelength=2)
+    fig.supxlabel("Inference refinement step", y=.013, fontsize=9)
 
     for suffix, metadata in (("pdf", {"CreationDate": None}), ("svg", {"Date": None}), ("png", {})):
-        fig.savefig(HERE / f"aggregation_refinement.{suffix}", dpi=300, metadata=metadata)
+        fig.savefig(HERE / f"aggregation_refinement.{suffix}", dpi=320, metadata=metadata)
     plt.close(fig)
+    svg = HERE / "aggregation_refinement.svg"
+    svg.write_text("\n".join(line.rstrip() for line in svg.read_text().splitlines()) + "\n")
 
 
 if __name__ == "__main__":
