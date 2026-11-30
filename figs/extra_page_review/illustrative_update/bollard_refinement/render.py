@@ -222,7 +222,7 @@ def forward_up_layout(d, field):
         row, col = divmod(index, 2)
         x, y = 337 + (zoom_w + 4) * col, top + (zoom_h + 4) * row
         with d.layer(f'Illustrated update {index + 1}', f'update-{index + 1}'):
-            z = Map(d, field, (x, y, zoom_w, zoom_h), zoom_limits, contour=True, forward_up=True)
+            z = Map(d, field, (x, y, zoom_w, zoom_h), zoom_limits, forward_up=True)
             z.path(STRAIGHT, INITIAL_PATH, 1.35, dashed=True)
             z.path(path, CURRENT_PATH, 2.2, dots=True)
             d.circle(*z.xy(BOLLARD), 3.1, WHITE, INK, 1)
@@ -233,8 +233,7 @@ def forward_up_layout(d, field):
         entries = [('Straight candidate', 21, INITIAL_PATH, '4 3'),
                    ('GEAR path', 21, CURRENT_PATH, None),
                    ('Waypoint', 6, GOLD, None),
-                   ('Bollard', 6, WHITE, None),
-                   ('Zero footprint clearance', 21, '#565D6A', '1.4 2.6')]
+                   ('Bollard', 6, WHITE, None)]
         font_size, symbol_gap, entry_gap = 13, 5, 15
         face = measure_font(font_size)
         widths = [symbol + symbol_gap + face.getlength(words) for words, symbol, _, _ in entries]
