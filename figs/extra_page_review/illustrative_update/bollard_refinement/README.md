@@ -1,0 +1,9 @@
+# Refining a path around a bollard
+
+[Page 5 in Canva](https://www.canva.com/design/DAHcCMlYgkE/8oIsFPJLezKYKkZ62i_nJw/edit#5) · [Editable SVG](bollard_refinement.svg) · [Print PDF](bollard_refinement.pdf) · [Preview](bollard_refinement.png)
+
+The camera and clearance panels use the recorded Amsterdam_3 frame 000657, sampled goal 1, bollard surface point, and 2 cm ESDF cells documented in the [scene record](../scene.json). The maps show robot forward to the right and camera right down the page. Clearance equals signed distance minus the 0.50 m robot radius. The four close-ups share the exact crop boxed in the overview.
+
+The dashed straight candidate and four updates are authored illustrations. Each path contains 16 positions including the fixed origin and fixed endpoint. The renderer applies one quarter, one half, three quarters, and the full authored lateral displacement to the same candidate. Repeated yellow markers identify the same interior waypoints across the close-ups. The starting path, fixed endpoint, and four illustrated updates are specific to this drawing.
+
+From the repository root, run `.venv/bin/python figs/extra_page_review/illustrative_update/bollard_refinement/render.py`. An optional `--canva-pdf PATH` outlines the serif lettering for Canva import. The SVG master keeps the text editable.
