@@ -175,15 +175,15 @@ def horizontal_layout(d, field):
 
 def forward_up_layout(d, field):
     # Both overview panels run from the camera toward the horizon.
-    top, tall = 65, 302
+    top, tall = 57, 302
     overview = (169, top, 157, tall)
     zoom_w, zoom_h = 161, 147
     zoom_limits = (4.64, 8.22, -.93)
     with d.layer('Panel titles', 'titles'):
-        label(d, 9, 27, 'Refining a path around a bollard', 24, bold=True)
-        label(d, 9, 54, '(a)  Amsterdam', 13.5, bold=True)
-        label(d, 169, 54, '(b)  Full path', 13.5, bold=True)
-        label(d, 337, 54, '(c)  Waypoint updates near the bollard', 13.5, bold=True)
+        label(d, 9, 25, 'Refining a path around a bollard', 20.5, bold=True)
+        label(d, 84.5, 51, '(a)  Amsterdam', 13.5, bold=True, anchor='middle')
+        label(d, 247.5, 51, '(b)  Full path', 13.5, bold=True, anchor='middle')
+        label(d, 503.5, 51, '(c)  Waypoint updates near the bollard', 13.5, bold=True, anchor='middle')
     with d.layer('Amsterdam camera frame', 'photo'):
         photo(d, (9, top, 151, tall))
     with d.layer('Full path on the forward-up clearance map', 'overview'):
@@ -212,32 +212,23 @@ def forward_up_layout(d, field):
             d.rect(x + 4, y + 4, 51, 15, WHITE, 'none', 0)
             label(d, x + 7, y + 15.3, f'Update {index + 1}', 11.6, bold=True)
     with d.layer('Path and clearance keys', 'keys'):
-        y = 387
-        d.line([(10, y-4), (31, y-4)], INK, 1.6, '4 3')
-        label(d, 37, y, 'Straight candidate', 12)
-        d.line([(151, y-4), (173, y-4)], ORANGE, 2.5)
-        label(d, 180, y, 'Illustrated path', 12)
-        d.circle(286, y-4, 3, GOLD, INK, .85)
-        label(d, 294, y, 'Waypoint', 12)
-        d.circle(373, y-4, 3, WHITE, INK, 1)
-        label(d, 381, y, 'Bollard', 12)
-        d.line([(453, y-4), (476, y-4)], '#565D6A', 1.1, '1.4 2.6')
-        label(d, 483, y, 'Zero footprint clearance', 12)
-        label(d, 9, 407, 'Footprint clearance', 12)
-        label(d, 117, 407, 'Low', 11)
-        grad = style.TEASER_ESDF_CMAP(np.linspace(0, 1, 256), bytes=True)[None, :, :3]
-        d.image(Image.fromarray(np.repeat(grad, 20, axis=0)), 143, 400, 64, 5, fit='none')
-        label(d, 214, 407, 'High', 11)
-    with d.layer('Figure caption', 'caption'):
-        d.line([(9, 417), (671, 417)], '#B1B6BA', .7)
-        label(d, 9, 435, 'Four hand-drawn updates bend the straight candidate around the bollard while its endpoints stay fixed.', 13)
-        label(d, 9, 453, 'At inference, GEAR refines a sampled feasible path using the RGB image and goal. The ESDF is shown for reference.', 12.6)
+        d.line([(337, 12), (359, 12)], INK, 1.6, '4 3')
+        label(d, 365, 16, 'Straight candidate', 12)
+        d.line([(499, 12), (521, 12)], ORANGE, 2.5)
+        label(d, 527, 16, 'Illustrated path', 12)
+        d.circle(341, 28, 3, GOLD, INK, .85)
+        label(d, 349, 32, 'Waypoint', 12)
+        d.circle(424, 28, 3, WHITE, INK, 1)
+        label(d, 432, 32, 'Bollard', 12)
+        d.line([(499, 28), (521, 28)], '#565D6A', 1.1, '1.4 2.6')
+        label(d, 527, 32, 'Zero footprint clearance', 12)
 
 
 def render(canva_pdf, forward_up=False):
     with np.load(SOURCE / 'esdf_crop.npz') as data:
         field = data['signed_distance_m']
-    d = Diagram(WIDTH, HEIGHT, 'Refining a path around a bollard',
+    height = 366 if forward_up else HEIGHT
+    d = Diagram(WIDTH, height, 'Refining a path around a bollard',
                 'Four illustrative waypoint updates on the recorded Amsterdam clearance field.',
                 width_mm=179.92)
     if forward_up:
@@ -248,7 +239,7 @@ def render(canva_pdf, forward_up=False):
         svg = HERE / 'bollard_refinement.svg'
     ET.indent(d.root)
     ET.ElementTree(d.root).write(svg, encoding='utf-8', xml_declaration=True)
-    export_pdf([svg], svg.with_suffix('.pdf'), 179.92, 179.92 * HEIGHT / WIDTH)
+    export_pdf([svg], svg.with_suffix('.pdf'), 179.92, 179.92 * height / WIDTH)
     subprocess.run(['pdftoppm', '-singlefile', '-scale-to', '1360', '-png', svg.with_suffix('.pdf'),
                     svg.with_suffix('')], check=True)
 
@@ -262,7 +253,7 @@ def render(canva_pdf, forward_up=False):
                     kit.extract(f'Fonts/STIXTwoText-{face}.ttf', work)
             outlined = work / 'outlined.svg'
             ET.ElementTree(canva_lettering(d.root, work / 'Fonts')).write(outlined, encoding='utf-8')
-            export_pdf([outlined], canva_pdf, 179.916, 179.916 * HEIGHT / WIDTH)
+            export_pdf([outlined], canva_pdf, 179.916, 179.916 * height / WIDTH)
 
 
 if __name__ == '__main__':

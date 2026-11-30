@@ -38,8 +38,7 @@ def export():
                 for paragraph in shape.text_frame.paragraphs:
                     for run in paragraph.runs:
                         run.font.name = 'Times New Roman'
-                if shape.top > 417 * 9525:
-                    shape.width = page.deck.slide_width - shape.left - 9 * 9525
+            page.slide.notes_slide.notes_text_frame.text = (HERE / 'forward_up_caption.txt').read_text().strip()
             labels = root.xpath('//*[local-name()="text"]/text()')
             boxes = [shape.text for shape in page.slide.shapes if shape.has_text_frame and shape.text]
             assert boxes == labels
